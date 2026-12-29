@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>حاسبة الروبل</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حاسبة الروبل">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#070b14">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:'Cairo','Tahoma',sans-serif;
+    background:#070b14;color:#e8eefc;line-height:1.7;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    padding: calc(36px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;
+  }
+  body::before{
+    content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;
+    background:
+      radial-gradient(650px 450px at 88% 4%, rgba(245,179,1,.16), transparent 62%),
+      radial-gradient(700px 520px at 8% 28%, rgba(34,197,94,.10), transparent 62%),
+      radial-gradient(800px 520px at 55% 105%, rgba(59,130,246,.12), transparent 62%);
+  }
+  :root{
+    --card:#101829;--card2:#0c1322;--border:#1d2a44;
+    --gold:#f5b301;--gold2:#ffd45e;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;
+    --muted:#8ea1c0;--text:#e8eefc;
+  }
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}
+  .brand-icon{
+    width:52px;height:52px;border-radius:15px;display:grid;place-items:center;
+    font-size:26px;font-weight:900;color:#1a1200;
+    background:linear-gradient(135deg,var(--gold2),var(--gold));
+    box-shadow:0 8px 24px rgba(245,179,1,.35);cursor:pointer;
+  }
+  .brand h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
+  .brand span{font-size:12.5px;color:var(--muted);display:block;font-weight:600}
+  .converter{
+    max-width:620px;width:100%;
+    background:linear-gradient(160deg,var(--card),var(--card2));
+    border:1px solid var(--border);border-radius:24px;padding:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.45);
+  }
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:rgba(255,255,255,.04);padding:6px;border-radius:16px;margin-bottom:22px}
+  .tab{
+    border:0;background:transparent;color:var(--muted);font-family:inherit;
+    font-weight:800;font-size:15px;padding:13px;border-radius:12px;cursor:pointer;transition:.25s;
+  }
+  .tab.active{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200;box-shadow:0 8px 20px rgba(245,179,1,.3)}
+  .tab[data-mode="sell"].active{background:linear-gradient(135deg,#4ade80,#16a34a);color:#052012;box-shadow:0 8px 20px rgba(34,197,94,.3)}
+  .field-label{font-size:13px;color:var(--muted);font-weight:700;margin-bottom:8px;display:block}
+  .input-row{position:relative;margin-bottom:18px}
+  .input-row input{
+    width:100%;background:#0a1120;border:1px solid var(--border);
+    border-radius:14px;padding:16px 18px;padding-left:74px;color:var(--text);
+    font-family:inherit;font-size:22px;font-weight:800;outline:none;transition:.2s;
+    -webkit-user-select:text;user-select:text;
+  }
+  .input-row input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(245,179,1,.12)}
+  .input-suffix{
+    position:absolute;left:14px;top:50%;transform:translateY(-50%);
+    font-size:15px;font-weight:800;color:var(--gold2);pointer-events:none;user-select:none;
+  }
+  .result{background:#0a1120;border:1px solid var(--border);border-radius:18px;padding:22px 20px;text-align:center}
+  .result .lbl{font-size:13px;color:var(--muted);font-weight:700;display:block;margin-bottom:6px}
+  .result .out{font-size:clamp(28px,6vw,40px);font-weight:900;letter-spacing:-1px;color:var(--gold)}
+  .note{margin-top:14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
+  .status{
+    margin-top:10px;font-size:11.5px;color:var(--muted);
+    display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:20px;
+  }
+  .status .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:0 0 auto;transition:.3s}
+  .status.off .dot{background:var(--red)}
+  .status.connecting .dot{background:var(--amber)}
+  footer{
+    margin-top:32px;text-align:center;color:var(--muted);font-size:12px;
+    border-top:1px solid var(--border);padding-top:18px;max-width:620px;width:100%;
+  }
+  .overlay{
+    position:fixed;inset:0;z-index:100;background:rgba(4,7,13,.82);backdrop-filter:blur(10px);
+    display:none;align-items:center;justify-content:center;padding:16px;
+  }
+  .overlay.show{display:flex}
+  .modal{
+    width:100%;max-width:460px;max-height:92vh;overflow-y:auto;
+    background:linear-gradient(160deg,#111a2c,#0a101d);
+    border:1px solid var(--border);border-radius:24px;padding:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.65);
+  }
+  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .modal-head h3{font-size:18px;font-weight:900}
+  .close-x{width:36px;height:36px;border-radius:10px;border:1px solid var(--border);background:#0a1120;color:var(--muted);font-size:18px;cursor:pointer}
+  .pin-dots{display:flex;justify-content:center;gap:12px;margin:18px 0 22px;direction:ltr}
+  .pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);background:transparent;transition:.2s}
+  .pin-dot.fill{background:var(--gold);border-color:var(--gold);box-shadow:0 0 12px rgba(245,179,1,.45)}
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;direction:ltr}
+  .key{height:58px;border-radius:14px;border:1px solid var(--border);background:#0a1120;color:var(--text);font-family:inherit;font-size:22px;font-weight:800;cursor:pointer;transition:.15s}
+  .key:active{transform:scale(.96);background:#131d33}
+  .key.clear{color:var(--red);font-size:15px}
+  .key.ok{color:var(--green);font-size:15px}
+  .adm-sec{margin-bottom:18px}
+  .adm-sec h4{font-size:14px;font-weight:800;color:var(--gold2);margin-bottom:10px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fld{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+  .fld label{font-size:12px;color:var(--muted);font-weight:700}
+  .fld input{background:#0a1120;border:1px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);font-family:inherit;font-size:16px;font-weight:700;outline:none;width:100%;-webkit-user-select:text;user-select:text}
+  .fld input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,179,1,.12)}
+  .btn{width:100%;border:0;border-radius:14px;padding:14px;cursor:pointer;font-family:inherit;font-size:15px;font-weight:900;transition:.2s}
+  .btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200;box-shadow:0 10px 24px rgba(245,179,1,.28)}
+  .btn-outline{background:#0a1120;border:1px solid var(--border);color:var(--text)}
+  .btn:active{transform:scale(.98)}
+  .adm-msg{font-size:12.5px;text-align:center;margin-top:10px;min-height:18px;color:var(--muted)}
+  .divider{height:1px;background:var(--border);margin:18px 0}
+  @media (max-width:520px){.brand h1{font-size:18px}.converter{padding:20px 16px}}
+</style>
+</head>
+<body>
+
+<div class="brand">
+  <div class="brand-icon" id="brandIcon" title="اضغط 5 مرات">₽</div>
+  <div>
+    <h1>حاسبة صرف الروبل</h1>
+    <span>الروبل الروسي مقابل الدينار الجزائري</span>
+  </div>
+</div>
+
+<div class="converter">
+  <div class="tabs">
+    <button class="tab active" data-mode="buy">شراء الروبل</button>
+    <button class="tab" data-mode="sell">أبيع روبل ₽</button>
+  </div>
+
+  <label class="field-label" for="amount">المبلغ بالروبل ₽</label>
+  <div class="input-row">
+    <input type="number" id="amount" value="1000" min="0" step="any" inputmode="decimal">
+    <span class="input-suffix">₽</span>
+  </div>
+
+  <div class="result">
+    <span class="lbl">المبلغ المستلم بالدينار</span>
+    <span class="out" id="result">3,300.00 دج</span>
+  </div>
+
+  <p class="note">النتيجة تقديرية حسب حالة السوق.<br>للتأكيد النهائي يُرجى التواصل معنا.</p>
+
+  <div class="status connecting" id="status">
+    <span class="dot"></span><span id="statusText">جاري الاتصال بخادم الأسعار...</span>
+  </div>
+</div>
+
+<footer>© <span id="year"></span> حاسبة صرف الروبل — للاستعمال الشخصي</footer>
+
+<div class="overlay" id="pinOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>رمز الدخول</h3>
+      <button class="close-x" onclick="closePin()">✕</button>
+    </div>
+    <div class="pin-dots">
+      <span class="pin-dot"></span><span class="pin-dot"></span>
+      <span class="pin-dot"></span><span class="pin-dot"></span>
+    </div>
+    <div class="keypad">
+      <button class="key" onclick="pinPress('1')">1</button>
+      <button class="key" onclick="pinPress('2')">2</button>
+      <button class="key" onclick="pinPress('3')">3</button>
+      <button class="key" onclick="pinPress('4')">4</button>
+      <button class="key" onclick="pinPress('5')">5</button>
+      <button class="key" onclick="pinPress('6')">6</button>
+      <button class="key" onclick="pinPress('7')">7</button>
+      <button class="key" onclick="pinPress('8')">8</button>
+      <button class="key" onclick="pinPress('9')">9</button>
+      <button class="key clear" onclick="pinClear()">مسح</button>
+      <button class="key" onclick="pinPress('0')">0</button>
+      <button class="key ok" onclick="pinSubmit()">دخول</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="adminOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>لوحة التحكم</h3>
+      <button class="close-x" onclick="closeAdmin()">✕</button>
+    </div>
+
+    <div class="adm-sec">
+      <h4>الأسعار الحالية</h4>
+      <div class="grid2">
+        <div class="fld">
+          <label>شراء الزبون للروبل (buy)</label>
+          <input type="number" id="admBuy" step="any" inputmode="decimal">
+        </div>
+        <div class="fld">
+          <label>بيع الزبون للروبل (sell)</label>
+          <input type="number" id="admSell" step="any" inputmode="decimal">
+        </div>
+      </div>
+      <button class="btn btn-gold" onclick="publishRates()">نشر وتحديث الأسعار</button>
+      <div class="adm-msg" id="admPublishMsg"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="adm-sec">
+      <h4>إعدادات خادم MQTT</h4>
+      <div class="fld">
+        <label>رابط WebSocket (wss://)</label>
+        <input type="text" id="admUrl" dir="ltr">
+      </div>
+      <div class="fld">
+        <label>الموضوع (Topic)</label>
+        <input type="text" id="admTopic" dir="ltr">
+      </div>
+      <div class="grid2">
+        <div class="fld">
+          <label>اسم المستخدم (اختياري)</label>
+          <input type="text" id="admUser" dir="ltr">
+        </div>
+        <div class="fld">
+          <label>كلمة المرور (اختياري)</label>
+          <input type="password" id="admPass" dir="ltr">
+        </div>
+      </div>
+      <button class="btn btn-outline" onclick="saveMqttSettings()">حفظ وإعادة الاتصال</button>
+      <div class="adm-msg" id="admMqttMsg"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="adm-sec">
+      <h4>تغيير رمز الدخول (4 أرقام)</h4>
+      <div class="fld">
+        <label>الرمز الجديد</label>
+        <input type="password" id="admNewPin" inputmode="numeric" maxlength="4" placeholder="••••">
+      </div>
+      <button class="btn btn-outline" onclick="changePin()">حفظ الرمز</button>
+      <div class="adm-msg" id="admPinMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_MQTT = {
+  url: "wss://broker.emqx.io:8084/mqtt",
+  topic: "rub/rates/01a2c134-2c3d-7d6a-8bca-88520e6d6bb2",
+  username: "",
+  password: ""
+};
+const DEFAULT_RATES = { buy: 3.30, sell: 2.80 };
+const DEFAULT_PIN    = "1234";
+const LS_RATES = "rub_rates_mqtt_v2";
+const LS_MQTT  = "rub_mqtt_cfg_v2";
+const LS_PIN   = "rub_admin_pin_v2";
+const $ = id => document.getElementById(id);
+
+function fmt(n){ return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function toNum(v){
+  if(typeof v === 'number') return isFinite(v) ? v : null;
+  if(typeof v !== 'string') return null;
+  const n = parseFloat(v.replace(',', '.').replace(/[^\d.]/g, ''));
+  return isFinite(n) ? n : null;
+}
+function valid(n){ return n !== null && n > 0 && n < 10000; }
+function pick(obj, keys){
+  if(!obj || typeof obj !== 'object') return null;
+  for(const k of keys){
+    if(Object.prototype.hasOwnProperty.call(obj, k)){
+      const n = toNum(obj[k]);
+      if(n !== null) return n;
+    }
+  }
+  return null;
+}
+function parseRates(raw){
+  if(raw == null) return null;
+  const text = String(raw).trim();
+  if(!text) return null;
+  try{
+    const j = JSON.parse(text);
+    if(j && typeof j === 'object' && !Array.isArray(j)){
+      const b = pick(j, ['buy','Buy','BUY','buyRate','rate_buy','شراء','سعر الشراء']);
+      const s = pick(j, ['sell','Sell','SELL','sellRate','rate_sell','بيع','سعر البيع']);
+      if(valid(b) && valid(s)) return { buy: b, sell: s };
+    }
+  }catch(e){}
+  const nums = (text.match(/\d+(?:[.,]\d+)?/g) || []).map(x => toNum(x)).filter(valid);
+  if(nums.length >= 2) return { buy: nums[0], sell: nums[1] };
+  return null;
+}
+function loadJSON(key, fallback){ try{ return JSON.parse(localStorage.getItem(key) || 'null') || fallback; }catch(e){ return fallback; } }
+function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
+
+let mqttConfig = Object.assign({}, DEFAULT_MQTT, loadJSON(LS_MQTT, {}));
+let rates = (function(){
+  const c = loadJSON(LS_RATES, null);
+  if(c && valid(toNum(c.buy)) && valid(toNum(c.sell))) return { buy: toNum(c.buy), sell: toNum(c.sell) };
+  return { ...DEFAULT_RATES };
+})();
+let mode = 'buy';
+let client = null;
+
+function hashPin(p){
+  let h = 5381; const s = "rub_salt_" + p;
+  for(let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
+  return (h >>> 0).toString(16);
+}
+function getPinHash(){ return localStorage.getItem(LS_PIN) || hashPin(DEFAULT_PIN); }
+function rateFor(m){ return m === 'buy' ? rates.buy : rates.sell; }
+function update(){
+  const amount = parseFloat($('amount').value) || 0;
+  $('result').textContent = `${fmt(amount * rateFor(mode))} دج`;
+}
+function setStatus(type, text){
+  const box = $('status');
+  box.classList.remove('off', 'connecting');
+  if(type === 'off') box.classList.add('off');
+  if(type === 'connecting') box.classList.add('connecting');
+  $('statusText').textContent = text;
+}
+function connectMQTT(){
+  if(typeof mqtt === 'undefined'){ setStatus('off', 'مكتبة MQTT غير محمّلة — يعمل بالسعر المحفوظ'); return; }
+  if(client){ try{ client.end(true); }catch(e){} client = null; }
+  setStatus('connecting', 'جاري الاتصال بخادم الأسعار...');
+  const options = {
+    clientId: 'rub_calc_' + Math.random().toString(16).slice(2, 10),
+    clean: true, connectTimeout: 6000, reconnectPeriod: 4000, keepalive: 30
+  };
+  if(mqttConfig.username) options.username = mqttConfig.username;
+  if(mqttConfig.password) options.password = mqttConfig.password;
+  try{ client = mqtt.connect(mqttConfig.url, options); }
+  catch(e){ setStatus('off', 'تعذّر الاتصال — يعمل بالسعر المحفوظ'); return; }
+  client.on('connect', () => {
+    client.subscribe(mqttConfig.topic, { qos: 0 }, (err) => {
+      if(err) setStatus('off', 'فشل الاشتراك في موضوع الأسعار');
+      else {
+        const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+        setStatus('on', `متصل مباشرة • آخر تحديث ${t}`);
+      }
+    });
+  });
+  client.on('message', (topic, payload) => {
+    if(topic !== mqttConfig.topic) return;
+    const parsed = parseRates(payload.toString());
+    if(!parsed) return;
+    rates = parsed; saveJSON(LS_RATES, parsed); update();
+    const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+    setStatus('on', `تم تحديث الأسعار لحظياً • ${t}`);
+  });
+  client.on('reconnect', () => setStatus('connecting', 'إعادة الاتصال بخادم الأسعار...'));
+  client.on('offline', () => setStatus('off', 'انقطع الاتصال — يعمل بآخر سعر محفوظ'));
+  client.on('error', (err) => { console.warn('MQTT error:', err); setStatus('off', 'خطأ في الاتصال — يعمل بآخر سعر محفوظ'); });
+  client.on('close', () => setStatus('off', 'الاتصال مغلق — يعمل بآخر سعر محفوظ'));
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+    update();
+  });
+});
+$('amount').addEventListener('input', update);
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && client && !client.connected){ try{ client.reconnect(); }catch(e){} }
+});
+
+let tapCount = 0, tapTimer = null;
+$('brandIcon').addEventListener('click', () => {
+  tapCount++; clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => { tapCount = 0; }, 2200);
+  if(tapCount >= 5){ tapCount = 0; clearTimeout(tapTimer); openPin(); }
+});
+
+let pinBuf = "";
+function openPin(){ pinBuf = ""; renderPinDots(); $('pinOverlay').classList.add('show'); }
+function closePin(){ $('pinOverlay').classList.remove('show'); pinBuf = ""; }
+function renderPinDots(){ document.querySelectorAll('.pin-dot').forEach((d, i) => d.classList.toggle('fill', i < pinBuf.length)); }
+function pinPress(d){ if(pinBuf.length < 4){ pinBuf += d; renderPinDots(); } }
+function pinClear(){ pinBuf = ""; renderPinDots(); }
+function pinSubmit(){
+  if(pinBuf.length !== 4){ alert('أدخل 4 أرقام'); return; }
+  if(hashPin(pinBuf) === getPinHash()){ closePin(); openAdmin(); }
+  else { pinClear(); alert('رمز غير صحيح'); }
+}
+function openAdmin(){
+  $('admBuy').value = rates.buy; $('admSell').value = rates.sell;
+  $('admUrl').value = mqttConfig.url || ""; $('admTopic').value = mqttConfig.topic || "";
+  $('admUser').value = mqttConfig.username || ""; $('admPass').value = mqttConfig.password || "";
+  $('admPublishMsg').textContent = ""; $('admMqttMsg').textContent = "";
+  $('admPinMsg').textContent = ""; $('admNewPin').value = "";
+  $('adminOverlay').classList.add('show');
+}
+function closeAdmin(){ $('adminOverlay').classList.remove('show'); }
+function publishRates(){
+  const b = toNum($('admBuy').value), s = toNum($('admSell').value), msg = $('admPublishMsg');
+  if(!valid(b) || !valid(s)){ msg.style.color = 'var(--red)'; msg.textContent = 'أدخل سعرين صحيحين أكبر من صفر'; return; }
+  rates = { buy: b, sell: s }; saveJSON(LS_RATES, rates); update();
+  if(client && client.connected){
+    client.publish(mqttConfig.topic, JSON.stringify(rates), { qos: 1, retain: true }, (err) => {
+      if(err){ msg.style.color = 'var(--amber)'; msg.textContent = 'تم الحفظ محلياً، لكن فشل النشر للخادم'; }
+      else { msg.style.color = 'var(--green)'; msg.textContent = '✅ تم نشر الأسعار وتحديثها لحظياً للجميع'; }
+    });
+  } else { msg.style.color = 'var(--amber)'; msg.textContent = 'تم الحفظ محلياً فقط — غير متصل بالخادم حالياً'; }
+}
+function saveMqttSettings(){
+  const url = $('admUrl').value.trim(), topic = $('admTopic').value.trim();
+  const username = $('admUser').value.trim(), password = $('admPass').value.trim();
+  const msg = $('admMqttMsg');
+  if(!url || !topic){ msg.style.color = 'var(--red)'; msg.textContent = 'الرابط والموضوع مطلوبان'; return; }
+  mqttConfig = { url, topic, username, password }; saveJSON(LS_MQTT, mqttConfig);
+  msg.style.color = 'var(--green)'; msg.textContent = '✅ تم الحفظ — جاري إعادة الاتصال...';
+  connectMQTT();
+}
+function changePin(){
+  const np = $('admNewPin').value.trim(), msg = $('admPinMsg');
+  if(!/^\d{4}$/.test(np)){ msg.style.color = 'var(--red)'; msg.textContent = 'الرمز يجب أن يكون 4 أرقام فقط'; return; }
+  localStorage.setItem(LS_PIN, hashPin(np)); $('admNewPin').value = "";
+  msg.style.color = 'var(--green)'; msg.textContent = '✅ تم تغيير رمز الدخول بنجاح';
+}
+
+(function generateIcon(){
+  try{
+    const c = document.createElement('canvas'); c.width = 180; c.height = 180;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0c1322'; ctx.fillRect(0,0,180,180);
+    const grad = ctx.createLinearGradient(0,0,180,180);
+    grad.addColorStop(0,'#ffd45e'); grad.addColorStop(1,'#f5b301');
+    ctx.fillStyle = grad; ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(24,24,132,132,32); else ctx.rect(24,24,132,132);
+    ctx.fill();
+    ctx.fillStyle = '#1a1200'; ctx.font = '900 88px Cairo, Tahoma, Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('₽', 90, 94);
+    const link = document.createElement('link'); link.rel = 'apple-touch-icon';
+    link.href = c.toDataURL('image/png'); document.head.appendChild(link);
+  }catch(e){}
+})();
+
+$('year').textContent = new Date().getFullYear();
+update();
+connectMQTT();
+</script>
+</body>
+</html>
