@@ -4,18 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>حاسبة الروبل</title>
-
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="حاسبة الروبل">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#070b14">
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
@@ -23,7 +20,7 @@
     font-family:'Cairo','Tahoma',sans-serif;
     background:#070b14;color:#e8eefc;line-height:1.7;
     min-height:100vh;display:flex;flex-direction:column;align-items:center;
-    padding: calc(36px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom));
+    padding: calc(30px + env(safe-area-inset-top)) 18px calc(36px + env(safe-area-inset-bottom));
     -webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;
   }
   body::before{
@@ -38,7 +35,7 @@
     --gold:#f5b301;--gold2:#ffd45e;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;
     --muted:#8ea1c0;--text:#e8eefc;
   }
-  .brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
   .brand-icon{
     width:52px;height:52px;border-radius:15px;display:grid;place-items:center;
     font-size:26px;font-weight:900;color:#1a1200;
@@ -47,21 +44,33 @@
   }
   .brand h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
   .brand span{font-size:12.5px;color:var(--muted);display:block;font-weight:600}
+
+  .today-rate{
+    max-width:620px;width:100%;margin-bottom:14px;
+    background:rgba(245,179,1,.08);border:1px solid rgba(245,179,1,.28);
+    border-radius:16px;padding:12px 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    flex-wrap:wrap;font-size:13.5px;
+  }
+  .today-rate .tr-main{font-weight:800;color:var(--gold2)}
+  .today-rate .tr-time{font-size:12px;color:var(--muted);font-weight:700}
+
   .converter{
     max-width:620px;width:100%;
     background:linear-gradient(160deg,var(--card),var(--card2));
-    border:1px solid var(--border);border-radius:24px;padding:24px;
+    border:1px solid var(--border);border-radius:24px;padding:22px;
     box-shadow:0 24px 60px rgba(0,0,0,.45);
   }
-  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:rgba(255,255,255,.04);padding:6px;border-radius:16px;margin-bottom:22px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:rgba(255,255,255,.04);padding:6px;border-radius:16px;margin-bottom:18px}
   .tab{
     border:0;background:transparent;color:var(--muted);font-family:inherit;
     font-weight:800;font-size:15px;padding:13px;border-radius:12px;cursor:pointer;transition:.25s;
   }
   .tab.active{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200;box-shadow:0 8px 20px rgba(245,179,1,.3)}
   .tab[data-mode="sell"].active{background:linear-gradient(135deg,#4ade80,#16a34a);color:#052012;box-shadow:0 8px 20px rgba(34,197,94,.3)}
+
   .field-label{font-size:13px;color:var(--muted);font-weight:700;margin-bottom:8px;display:block}
-  .input-row{position:relative;margin-bottom:18px}
+  .input-row{position:relative;margin-bottom:16px}
   .input-row input{
     width:100%;background:#0a1120;border:1px solid var(--border);
     border-radius:14px;padding:16px 18px;padding-left:74px;color:var(--text);
@@ -73,21 +82,48 @@
     position:absolute;left:14px;top:50%;transform:translateY(-50%);
     font-size:15px;font-weight:800;color:var(--gold2);pointer-events:none;user-select:none;
   }
-  .result{background:#0a1120;border:1px solid var(--border);border-radius:18px;padding:22px 20px;text-align:center}
-  .result .lbl{font-size:13px;color:var(--muted);font-weight:700;display:block;margin-bottom:6px}
+
+  .result{
+    background:#0a1120;border:1px solid var(--border);border-radius:18px;
+    padding:18px;text-align:center;margin-bottom:14px;
+  }
+  .result .lbl{font-size:13px;color:var(--muted);font-weight:700;display:block;margin-bottom:4px}
   .result .out{font-size:clamp(28px,6vw,40px);font-weight:900;letter-spacing:-1px;color:var(--gold)}
-  .note{margin-top:14px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
+
+  .actions{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:12px}
+  .btn{
+    width:100%;border:0;border-radius:15px;padding:14px 18px;cursor:pointer;
+    font-family:inherit;font-size:15.5px;font-weight:900;transition:.2s;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn-copy{background:#0a1120;border:1px solid var(--border);color:var(--text)}
+  .btn-wa{
+    background:linear-gradient(135deg,#25d366,#128c7e);color:#04231a;
+    box-shadow:0 12px 28px rgba(37,211,102,.26);
+  }
+  .btn svg{width:20px;height:20px;flex:0 0 auto}
+
+  .note{margin-top:8px;font-size:12px;color:var(--muted);text-align:center}
   .status{
     margin-top:10px;font-size:11.5px;color:var(--muted);
-    display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:20px;
+    display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;min-height:22px;flex-wrap:wrap;
   }
   .status .dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:0 0 auto;transition:.3s}
   .status.off .dot{background:var(--red)}
   .status.connecting .dot{background:var(--amber)}
-  footer{
-    margin-top:32px;text-align:center;color:var(--muted);font-size:12px;
-    border-top:1px solid var(--border);padding-top:18px;max-width:620px;width:100%;
+  .refresh-btn{
+    border:1px solid var(--border);background:#0a1120;color:var(--gold2);
+    font-family:inherit;font-size:11.5px;font-weight:800;padding:4px 10px;
+    border-radius:8px;cursor:pointer;
   }
+  .refresh-btn:active{transform:scale(.95)}
+
+  footer{
+    margin-top:26px;text-align:center;color:var(--muted);font-size:11.5px;
+    border-top:1px solid var(--border);padding-top:14px;max-width:620px;width:100%;
+  }
+
   .overlay{
     position:fixed;inset:0;z-index:100;background:rgba(4,7,13,.82);backdrop-filter:blur(10px);
     display:none;align-items:center;justify-content:center;padding:16px;
@@ -110,6 +146,7 @@
   .key:active{transform:scale(.96);background:#131d33}
   .key.clear{color:var(--red);font-size:15px}
   .key.ok{color:var(--green);font-size:15px}
+
   .adm-sec{margin-bottom:18px}
   .adm-sec h4{font-size:14px;font-weight:800;color:var(--gold2);margin-bottom:10px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -117,13 +154,15 @@
   .fld label{font-size:12px;color:var(--muted);font-weight:700}
   .fld input{background:#0a1120;border:1px solid var(--border);border-radius:12px;padding:12px 14px;color:var(--text);font-family:inherit;font-size:16px;font-weight:700;outline:none;width:100%;-webkit-user-select:text;user-select:text}
   .fld input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,179,1,.12)}
-  .btn{width:100%;border:0;border-radius:14px;padding:14px;cursor:pointer;font-family:inherit;font-size:15px;font-weight:900;transition:.2s}
   .btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1a1200;box-shadow:0 10px 24px rgba(245,179,1,.28)}
   .btn-outline{background:#0a1120;border:1px solid var(--border);color:var(--text)}
-  .btn:active{transform:scale(.98)}
-  .adm-msg{font-size:12.5px;text-align:center;margin-top:10px;min-height:18px;color:var(--muted)}
+  .adm-msg{font-size:12px;text-align:center;margin-top:10px;min-height:18px;color:var(--muted);line-height:1.5}
   .divider{height:1px;background:var(--border);margin:18px 0}
-  @media (max-width:520px){.brand h1{font-size:18px}.converter{padding:20px 16px}}
+
+  @media (max-width:520px){
+    .brand h1{font-size:18px}
+    .converter{padding:18px 14px}
+  }
 </style>
 </head>
 <body>
@@ -134,6 +173,11 @@
     <h1>حاسبة صرف الروبل</h1>
     <span>الروبل الروسي مقابل الدينار الجزائري</span>
   </div>
+</div>
+
+<div class="today-rate">
+  <span class="tr-main" id="todayRateText">سعر اليوم: 3.30 دج لكل 1 ₽</span>
+  <span class="tr-time" id="lastUpdatedText">آخر تحديث: —</span>
 </div>
 
 <div class="converter">
@@ -153,15 +197,37 @@
     <span class="out" id="result">3,300.00 دج</span>
   </div>
 
-  <p class="note">النتيجة تقديرية حسب حالة السوق.<br>للتأكيد النهائي يُرجى التواصل معنا.</p>
+  <div class="actions">
+    <button class="btn btn-copy" onclick="copyResult()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+      </svg>
+      <span id="copyBtnLabel">نسخ النتيجة</span>
+    </button>
+
+    <button class="btn btn-wa" onclick="sendWhatsApp()">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+      </svg>
+      طلب التحويل عبر واتساب
+    </button>
+  </div>
+
+  <p class="note">النتيجة تقديرية حسب حالة السوق.</p>
 
   <div class="status connecting" id="status">
-    <span class="dot"></span><span id="statusText">جاري الاتصال بخادم الأسعار...</span>
+    <span class="dot"></span>
+    <span id="statusText">جاري الاتصال بخادم الأسعار...</span>
+    <button class="refresh-btn" onclick="refreshNow()">تحديث الآن</button>
   </div>
 </div>
 
-<footer>© <span id="year"></span> حاسبة صرف الروبل — للاستعمال الشخصي</footer>
+<footer>
+  © <span id="year"></span> حاسبة صرف الروبل — الإصدار 4.0
+</footer>
 
+<!-- نافذة رمز الدخول -->
 <div class="overlay" id="pinOverlay">
   <div class="modal">
     <div class="modal-head">
@@ -189,6 +255,7 @@
   </div>
 </div>
 
+<!-- لوحة التحكم -->
 <div class="overlay" id="adminOverlay">
   <div class="modal">
     <div class="modal-head">
@@ -208,33 +275,31 @@
           <input type="number" id="admSell" step="any" inputmode="decimal">
         </div>
       </div>
-      <button class="btn btn-gold" onclick="publishRates()">نشر وتحديث الأسعار</button>
+      <button class="btn btn-gold" onclick="publishRates()">نشر وتحديث الأسعار للجميع</button>
       <div class="adm-msg" id="admPublishMsg"></div>
     </div>
 
     <div class="divider"></div>
 
     <div class="adm-sec">
-      <h4>إعدادات خادم MQTT</h4>
+      <h4>رقم واتساب الخاص بك</h4>
       <div class="fld">
-        <label>رابط WebSocket (wss://)</label>
-        <input type="text" id="admUrl" dir="ltr">
+        <label>الرقم بصيغة دولية بدون + (مثال: 79955574881)</label>
+        <input type="tel" id="admWhatsApp" dir="ltr" placeholder="79955574881">
       </div>
+      <button class="btn btn-outline" onclick="saveWhatsApp()">حفظ رقم واتساب</button>
+      <div class="adm-msg" id="admWaMsg"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="adm-sec">
+      <h4>إعدادات المزامنة (MQTT + HTTP)</h4>
       <div class="fld">
-        <label>الموضوع (Topic)</label>
-        <input type="text" id="admTopic" dir="ltr">
+        <label>رابط JSONBlob (HTTP)</label>
+        <input type="text" id="admHttpUrl" dir="ltr">
       </div>
-      <div class="grid2">
-        <div class="fld">
-          <label>اسم المستخدم (اختياري)</label>
-          <input type="text" id="admUser" dir="ltr">
-        </div>
-        <div class="fld">
-          <label>كلمة المرور (اختياري)</label>
-          <input type="password" id="admPass" dir="ltr">
-        </div>
-      </div>
-      <button class="btn btn-outline" onclick="saveMqttSettings()">حفظ وإعادة الاتصال</button>
+      <button class="btn btn-outline" onclick="saveHttpUrl()">حفظ رابط HTTP</button>
       <div class="adm-msg" id="admMqttMsg"></div>
     </div>
 
@@ -253,17 +318,24 @@
 </div>
 
 <script>
-const DEFAULT_MQTT = {
-  url: "wss://broker.emqx.io:8084/mqtt",
-  topic: "rub/rates/01a2c134-2c3d-7d6a-8bca-88520e6d6bb2",
-  username: "",
-  password: ""
-};
+/* ====== الإعدادات الافتراضية ====== */
+const MQTT_TOPIC = "ayoub200711/rub_rates/v4";
+const MQTT_BROKERS = [
+  "wss://mqtt.eclipseprojects.io/mqtt",   // منفذ 443 (الأكثر ثباتاً ولا يُحجب)
+  "wss://broker.hivemq.com:8884/mqtt",    // خادم HiveMQ
+  "wss://broker.emqx.io:8084/mqtt"        // خادم EMQX
+];
+const DEFAULT_HTTP_URL = "https://jsonblob.com/api/jsonBlob/01a2c134-2c3d-7d6a-8bca-88520e6d6bb2";
 const DEFAULT_RATES = { buy: 3.30, sell: 2.80 };
-const DEFAULT_PIN    = "1234";
-const LS_RATES = "rub_rates_mqtt_v2";
-const LS_MQTT  = "rub_mqtt_cfg_v2";
-const LS_PIN   = "rub_admin_pin_v2";
+const DEFAULT_PIN = "1234";
+const DEFAULT_WHATSAPP = "79955574881"; // +7 995 557-48-81
+
+const LS_RATES = "rub_rates_v4";
+const LS_HTTP  = "rub_http_url_v4";
+const LS_PIN   = "rub_admin_pin_v4";
+const LS_WA    = "rub_whatsapp_v4";
+const LS_UPDATED = "rub_last_updated_v4";
+
 const $ = id => document.getElementById(id);
 
 function fmt(n){ return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
@@ -293,7 +365,14 @@ function parseRates(raw){
     if(j && typeof j === 'object' && !Array.isArray(j)){
       const b = pick(j, ['buy','Buy','BUY','buyRate','rate_buy','شراء','سعر الشراء']);
       const s = pick(j, ['sell','Sell','SELL','sellRate','rate_sell','بيع','سعر البيع']);
-      if(valid(b) && valid(s)) return { buy: b, sell: s };
+      if(valid(b) && valid(s)){
+        return {
+          buy: b,
+          sell: s,
+          http: j.http || j.url || null,
+          ts: j.ts || null
+        };
+      }
     }
   }catch(e){}
   const nums = (text.match(/\d+(?:[.,]\d+)?/g) || []).map(x => toNum(x)).filter(valid);
@@ -303,14 +382,19 @@ function parseRates(raw){
 function loadJSON(key, fallback){ try{ return JSON.parse(localStorage.getItem(key) || 'null') || fallback; }catch(e){ return fallback; } }
 function saveJSON(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
 
-let mqttConfig = Object.assign({}, DEFAULT_MQTT, loadJSON(LS_MQTT, {}));
+let httpUrl = localStorage.getItem(LS_HTTP) || DEFAULT_HTTP_URL;
+let whatsappNumber = localStorage.getItem(LS_WA) || DEFAULT_WHATSAPP;
+let lastUpdated = parseInt(localStorage.getItem(LS_UPDATED) || "0", 10) || Date.now();
+
 let rates = (function(){
   const c = loadJSON(LS_RATES, null);
   if(c && valid(toNum(c.buy)) && valid(toNum(c.sell))) return { buy: toNum(c.buy), sell: toNum(c.sell) };
   return { ...DEFAULT_RATES };
 })();
+
 let mode = 'buy';
-let client = null;
+let mqttClients = [];
+let lastSourceOk = false;
 
 function hashPin(p){
   let h = 5381; const s = "rub_salt_" + p;
@@ -319,10 +403,29 @@ function hashPin(p){
 }
 function getPinHash(){ return localStorage.getItem(LS_PIN) || hashPin(DEFAULT_PIN); }
 function rateFor(m){ return m === 'buy' ? rates.buy : rates.sell; }
+
+function formatDate(ts){
+  try{
+    const d = new Date(ts);
+    const date = d.toLocaleDateString('ar-DZ', { year:'numeric', month:'2-digit', day:'2-digit' });
+    const time = d.toLocaleTimeString('ar-DZ', { hour:'2-digit', minute:'2-digit' });
+    return `${date} - ${time}`;
+  }catch(e){
+    return new Date(ts).toLocaleString();
+  }
+}
+
+function updateTodayBar(){
+  $('todayRateText').textContent = `سعر اليوم: ${fmt(rateFor(mode))} دج لكل 1 ₽`;
+  $('lastUpdatedText').textContent = `آخر تحديث: ${formatDate(lastUpdated)}`;
+}
+
 function update(){
   const amount = parseFloat($('amount').value) || 0;
   $('result').textContent = `${fmt(amount * rateFor(mode))} دج`;
+  updateTodayBar();
 }
+
 function setStatus(type, text){
   const box = $('status');
   box.classList.remove('off', 'connecting');
@@ -330,41 +433,178 @@ function setStatus(type, text){
   if(type === 'connecting') box.classList.add('connecting');
   $('statusText').textContent = text;
 }
-function connectMQTT(){
-  if(typeof mqtt === 'undefined'){ setStatus('off', 'مكتبة MQTT غير محمّلة — يعمل بالسعر المحفوظ'); return; }
-  if(client){ try{ client.end(true); }catch(e){} client = null; }
-  setStatus('connecting', 'جاري الاتصال بخادم الأسعار...');
-  const options = {
-    clientId: 'rub_calc_' + Math.random().toString(16).slice(2, 10),
-    clean: true, connectTimeout: 6000, reconnectPeriod: 4000, keepalive: 30
-  };
-  if(mqttConfig.username) options.username = mqttConfig.username;
-  if(mqttConfig.password) options.password = mqttConfig.password;
-  try{ client = mqtt.connect(mqttConfig.url, options); }
-  catch(e){ setStatus('off', 'تعذّر الاتصال — يعمل بالسعر المحفوظ'); return; }
-  client.on('connect', () => {
-    client.subscribe(mqttConfig.topic, { qos: 0 }, (err) => {
-      if(err) setStatus('off', 'فشل الاشتراك في موضوع الأسعار');
-      else {
-        const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
-        setStatus('on', `متصل مباشرة • آخر تحديث ${t}`);
-      }
-    });
-  });
-  client.on('message', (topic, payload) => {
-    if(topic !== mqttConfig.topic) return;
-    const parsed = parseRates(payload.toString());
-    if(!parsed) return;
-    rates = parsed; saveJSON(LS_RATES, parsed); update();
-    const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
-    setStatus('on', `تم تحديث الأسعار لحظياً • ${t}`);
-  });
-  client.on('reconnect', () => setStatus('connecting', 'إعادة الاتصال بخادم الأسعار...'));
-  client.on('offline', () => setStatus('off', 'انقطع الاتصال — يعمل بآخر سعر محفوظ'));
-  client.on('error', (err) => { console.warn('MQTT error:', err); setStatus('off', 'خطأ في الاتصال — يعمل بآخر سعر محفوظ'); });
-  client.on('close', () => setStatus('off', 'الاتصال مغلق — يعمل بآخر سعر محفوظ'));
+
+function applyRates(newRates, source){
+  if(!newRates) return;
+
+  if(newRates.http && newRates.http.indexOf('jsonblob') > -1){
+    httpUrl = newRates.http;
+    localStorage.setItem(LS_HTTP, httpUrl);
+  }
+
+  const changed = (newRates.buy !== rates.buy || newRates.sell !== rates.sell);
+  rates = { buy: newRates.buy, sell: newRates.sell };
+
+  if(changed || newRates.ts){
+    lastUpdated = newRates.ts ? Number(newRates.ts) : Date.now();
+    localStorage.setItem(LS_UPDATED, String(lastUpdated));
+  }
+
+  saveJSON(LS_RATES, rates);
+  update();
+  lastSourceOk = true;
+
+  const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+  if(changed) setStatus('on', `تم تحديث الأسعار • ${t}`);
 }
 
+/* ====== جلب السعر عبر HTTP ====== */
+let fetchBusy = false;
+async function fetchRatesHTTP(){
+  if(!httpUrl || fetchBusy) return;
+  fetchBusy = true;
+  try{
+    const res = await fetch(httpUrl + (httpUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const txt = await res.text();
+    const parsed = parseRates(txt);
+    if(parsed) applyRates(parsed, 'HTTP');
+  }catch(e){
+    console.warn('HTTP sync failed:', e);
+  }finally{
+    fetchBusy = false;
+  }
+}
+
+/* ====== الاتصال بجميع خوادم MQTT ====== */
+let connectedCount = 0;
+
+function connectAllMQTT(){
+  if(typeof mqtt === 'undefined'){
+    setStatus('off', 'تعذر تحميل مكتبة MQTT');
+    return;
+  }
+
+  // إغلاق الاتصالات القديمة إن وجدت
+  mqttClients.forEach(c => { try{ c.end(true); }catch(e){} });
+  mqttClients = [];
+  connectedCount = 0;
+
+  setStatus('connecting', 'جاري الاتصال بخوادم الأسعار...');
+
+  MQTT_BROKERS.forEach((brokerUrl) => {
+    const clientId = 'rub_' + Math.random().toString(16).slice(2, 10);
+    const options = {
+      clientId,
+      clean: true,
+      connectTimeout: 6000,
+      reconnectPeriod: 4000,
+      keepalive: 30
+    };
+
+    let c;
+    try{
+      c = mqtt.connect(brokerUrl, options);
+    }catch(e){
+      return;
+    }
+    mqttClients.push(c);
+
+    c.on('connect', () => {
+      connectedCount++;
+      c.subscribe(MQTT_TOPIC, { qos: 0 }, (err) => {
+        if(!err){
+          const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+          setStatus('on', `متصل ومزامنة مباشرة • ${t}`);
+        }
+      });
+    });
+
+    c.on('message', (topic, payload) => {
+      if(topic !== MQTT_TOPIC) return;
+      const parsed = parseRates(payload.toString());
+      if(parsed) applyRates(parsed, 'MQTT');
+    });
+
+    c.on('close', () => {
+      connectedCount = Math.max(0, connectedCount - 1);
+      if(connectedCount === 0 && !lastSourceOk){
+        setStatus('off', 'يعمل بآخر سعر محفوظ');
+      }
+    });
+
+    c.on('error', () => {});
+  });
+}
+
+/* ====== زر التحديث اليدوي للزبون ====== */
+async function refreshNow(){
+  setStatus('connecting', 'جاري جلب أحدث سعر...');
+  await fetchRatesHTTP();
+  if(connectedCount === 0) connectAllMQTT();
+  setTimeout(() => {
+    const t = new Date().toLocaleTimeString('ar', {hour:'2-digit', minute:'2-digit'});
+    if(lastSourceOk) setStatus('on', `متصل ومحدّث • ${t}`);
+    else setStatus('off', 'تعذّر الجلب — تحقق من الإنترنت');
+  }, 1200);
+}
+
+/* ====== نسخ النتيجة ====== */
+function buildResultText(){
+  const amount = parseFloat($('amount').value) || 0;
+  const r = rateFor(mode);
+  const res = amount * r;
+  const op = mode === 'buy' ? 'شراء الروبل' : 'بيع الروبل';
+  return `العملية: ${op}\nالمبلغ: ${fmt(amount)} ₽\nسعر اليوم: ${fmt(r)} دج لكل 1 ₽\nالنتيجة: ${fmt(res)} دج\nآخر تحديث: ${formatDate(lastUpdated)}`;
+}
+
+function copyResult(){
+  const text = buildResultText();
+  const label = $('copyBtnLabel');
+  function done(){
+    label.textContent = '✅ تم نسخ النتيجة';
+    setTimeout(() => { label.textContent = 'نسخ النتيجة'; }, 1800);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  }else{
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, cb){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  if(cb) cb();
+}
+
+/* ====== إرسال عبر واتساب ====== */
+function sendWhatsApp(){
+  let phone = String(whatsappNumber || '').replace(/\D/g, '');
+  if(!phone || phone.includes('XXXX')){
+    alert('يرجى ضبط رقم واتساب من لوحة التحكم أولاً.');
+    return;
+  }
+  const amount = parseFloat($('amount').value) || 0;
+  const r = rateFor(mode);
+  const res = amount * r;
+  const op = mode === 'buy' ? 'شراء الروبل' : 'بيع الروبل';
+
+  const msg =
+    `مرحباً، أريد ${op}\n` +
+    `━━━━━━━━━━━━━━\n` +
+    `💰 المبلغ: ${fmt(amount)} ₽\n` +
+    `📈 سعر اليوم: ${fmt(r)} دج لكل 1 ₽\n` +
+    `✅ النتيجة: ${fmt(res)} دج\n` +
+    `🕒 آخر تحديث: ${formatDate(lastUpdated)}`;
+
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+/* ====== التبويبات والمدخلات ====== */
 document.querySelectorAll('.tab').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
@@ -374,10 +614,15 @@ document.querySelectorAll('.tab').forEach(btn => {
   });
 });
 $('amount').addEventListener('input', update);
+
 document.addEventListener('visibilitychange', () => {
-  if(!document.hidden && client && !client.connected){ try{ client.reconnect(); }catch(e){} }
+  if(!document.hidden){
+    fetchRatesHTTP();
+    if(connectedCount === 0) connectAllMQTT();
+  }
 });
 
+/* ====== لوحة التحكم السرية (5 ضغطات على ₽) ====== */
 let tapCount = 0, tapTimer = null;
 $('brandIcon').addEventListener('click', () => {
   tapCount++; clearTimeout(tapTimer);
@@ -396,62 +641,203 @@ function pinSubmit(){
   if(hashPin(pinBuf) === getPinHash()){ closePin(); openAdmin(); }
   else { pinClear(); alert('رمز غير صحيح'); }
 }
+
 function openAdmin(){
-  $('admBuy').value = rates.buy; $('admSell').value = rates.sell;
-  $('admUrl').value = mqttConfig.url || ""; $('admTopic').value = mqttConfig.topic || "";
-  $('admUser').value = mqttConfig.username || ""; $('admPass').value = mqttConfig.password || "";
-  $('admPublishMsg').textContent = ""; $('admMqttMsg').textContent = "";
-  $('admPinMsg').textContent = ""; $('admNewPin').value = "";
+  $('admBuy').value = rates.buy;
+  $('admSell').value = rates.sell;
+  $('admWhatsApp').value = whatsappNumber;
+  $('admHttpUrl').value = httpUrl;
+  $('admPublishMsg').textContent = "";
+  $('admMqttMsg').textContent = "";
+  $('admPinMsg').textContent = "";
+  $('admWaMsg').textContent = "";
+  $('admNewPin').value = "";
   $('adminOverlay').classList.add('show');
 }
 function closeAdmin(){ $('adminOverlay').classList.remove('show'); }
-function publishRates(){
-  const b = toNum($('admBuy').value), s = toNum($('admSell').value), msg = $('admPublishMsg');
-  if(!valid(b) || !valid(s)){ msg.style.color = 'var(--red)'; msg.textContent = 'أدخل سعرين صحيحين أكبر من صفر'; return; }
-  rates = { buy: b, sell: s }; saveJSON(LS_RATES, rates); update();
-  if(client && client.connected){
-    client.publish(mqttConfig.topic, JSON.stringify(rates), { qos: 1, retain: true }, (err) => {
-      if(err){ msg.style.color = 'var(--amber)'; msg.textContent = 'تم الحفظ محلياً، لكن فشل النشر للخادم'; }
-      else { msg.style.color = 'var(--green)'; msg.textContent = '✅ تم نشر الأسعار وتحديثها لحظياً للجميع'; }
+
+/* إنشاء JSONBlob جديد تلقائياً إذا انتهى القديم */
+async function createNewJsonBlob(ratesObj){
+  try{
+    const res = await fetch('https://jsonblob.com/api/jsonBlob', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(ratesObj)
     });
-  } else { msg.style.color = 'var(--amber)'; msg.textContent = 'تم الحفظ محلياً فقط — غير متصل بالخادم حالياً'; }
-}
-function saveMqttSettings(){
-  const url = $('admUrl').value.trim(), topic = $('admTopic').value.trim();
-  const username = $('admUser').value.trim(), password = $('admPass').value.trim();
-  const msg = $('admMqttMsg');
-  if(!url || !topic){ msg.style.color = 'var(--red)'; msg.textContent = 'الرابط والموضوع مطلوبان'; return; }
-  mqttConfig = { url, topic, username, password }; saveJSON(LS_MQTT, mqttConfig);
-  msg.style.color = 'var(--green)'; msg.textContent = '✅ تم الحفظ — جاري إعادة الاتصال...';
-  connectMQTT();
-}
-function changePin(){
-  const np = $('admNewPin').value.trim(), msg = $('admPinMsg');
-  if(!/^\d{4}$/.test(np)){ msg.style.color = 'var(--red)'; msg.textContent = 'الرمز يجب أن يكون 4 أرقام فقط'; return; }
-  localStorage.setItem(LS_PIN, hashPin(np)); $('admNewPin').value = "";
-  msg.style.color = 'var(--green)'; msg.textContent = '✅ تم تغيير رمز الدخول بنجاح';
+    if(!res.ok) return null;
+    let loc = res.headers.get('Location') || res.headers.get('location');
+    if(!loc){
+      const txt = await res.text();
+      const m = txt.match(/https?:\/\/jsonblob\.com\/api\/jsonBlob\/[a-f0-9-]+/i);
+      if(m) loc = m[0];
+    }
+    return loc || null;
+  }catch(e){
+    return null;
+  }
 }
 
+async function publishRates(){
+  const b = toNum($('admBuy').value);
+  const s = toNum($('admSell').value);
+  const msg = $('admPublishMsg');
+
+  if(!valid(b) || !valid(s)){
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'أدخل سعرين صحيحين أكبر من صفر';
+    return;
+  }
+
+  rates = { buy: b, sell: s };
+  lastUpdated = Date.now();
+  localStorage.setItem(LS_UPDATED, String(lastUpdated));
+  saveJSON(LS_RATES, rates);
+  update();
+
+  msg.style.color = 'var(--muted)';
+  msg.textContent = 'جاري النشر للجميع...';
+
+  let mqttSent = 0;
+  let httpOk = false;
+
+  // 1) نشر على كل خوادم MQTT المتصلة
+  if(mqttClients.length){
+    const payload = JSON.stringify({ buy: b, sell: s, http: httpUrl, ts: lastUpdated });
+    mqttClients.forEach(c => {
+      if(c && c.connected){
+        c.publish(MQTT_TOPIC, payload, { qos: 1, retain: true });
+        mqttSent++;
+      }
+    });
+  }
+
+  // 2) تحديث HTTP (JSONBlob)
+  async function putHttp(url){
+    try{
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rates)
+      });
+      return res.ok;
+    }catch(e){
+      return false;
+    }
+  }
+
+  if(httpUrl){
+    httpOk = await putHttp(httpUrl);
+  }
+
+  // إذا فشل PUT (انتهت صلاحية JSONBlob)، أنشئ واحداً جديداً تلقائياً
+  if(!httpOk){
+    const newUrl = await createNewJsonBlob(rates);
+    if(newUrl){
+      httpUrl = newUrl;
+      localStorage.setItem(LS_HTTP, httpUrl);
+      httpOk = true;
+
+      // أعد نشر الرابط الجديد عبر MQTT لكي يعرفه الآخرون
+      if(mqttClients.length){
+        const payload2 = JSON.stringify({ buy: b, sell: s, http: httpUrl, ts: lastUpdated });
+        mqttClients.forEach(c => {
+          if(c && c.connected){
+            c.publish(MQTT_TOPIC, payload2, { qos: 1, retain: true });
+          }
+        });
+      }
+      $('admHttpUrl').value = httpUrl;
+    }
+  }
+
+  if(mqttSent > 0 && httpOk){
+    msg.style.color = 'var(--green)';
+    msg.textContent = `✅ تم النشر للجميع بنجاح (${mqttSent} خادم فوري + HTTP)`;
+  } else if(httpOk){
+    msg.style.color = 'var(--green)';
+    msg.textContent = '✅ تم حفظ السعر في السحابة (HTTP) — سيصل للجميع تلقائياً';
+  } else if(mqttSent > 0){
+    msg.style.color = 'var(--amber)';
+    msg.textContent = '⚠️ تم النشر عبر MQTT فقط (فشل HTTP)';
+  } else {
+    msg.style.color = 'var(--red)';
+    msg.textContent = '❌ فشل النشر — تحقق من الإنترنت';
+  }
+}
+
+function saveWhatsApp(){
+  const v = $('admWhatsApp').value.replace(/\D/g, '');
+  const msg = $('admWaMsg');
+  if(v.length < 8){
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'أدخل رقم واتساب صحيح';
+    return;
+  }
+  whatsappNumber = v;
+  localStorage.setItem(LS_WA, v);
+  msg.style.color = 'var(--green)';
+  msg.textContent = '✅ تم حفظ رقم واتساب بنجاح';
+}
+
+function saveHttpUrl(){
+  const v = $('admHttpUrl').value.trim();
+  const msg = $('admMqttMsg');
+  if(!v){ msg.style.color='var(--red)'; msg.textContent='أدخل رابط HTTP'; return; }
+  httpUrl = v;
+  localStorage.setItem(LS_HTTP, v);
+  msg.style.color = 'var(--green)';
+  msg.textContent = '✅ تم حفظ الرابط';
+  fetchRatesHTTP();
+}
+
+function changePin(){
+  const np = $('admNewPin').value.trim();
+  const msg = $('admPinMsg');
+  if(!/^\d{4}$/.test(np)){
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'الرمز يجب أن يكون 4 أرقام فقط';
+    return;
+  }
+  localStorage.setItem(LS_PIN, hashPin(np));
+  $('admNewPin').value = "";
+  msg.style.color = 'var(--green)';
+  msg.textContent = '✅ تم تغيير رمز الدخول بنجاح';
+}
+
+/* ====== أيقونة التطبيق ====== */
 (function generateIcon(){
   try{
-    const c = document.createElement('canvas'); c.width = 180; c.height = 180;
+    const c = document.createElement('canvas');
+    c.width = 180; c.height = 180;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#0c1322'; ctx.fillRect(0,0,180,180);
+    ctx.fillStyle = '#0c1322';
+    ctx.fillRect(0,0,180,180);
     const grad = ctx.createLinearGradient(0,0,180,180);
-    grad.addColorStop(0,'#ffd45e'); grad.addColorStop(1,'#f5b301');
-    ctx.fillStyle = grad; ctx.beginPath();
-    if(ctx.roundRect) ctx.roundRect(24,24,132,132,32); else ctx.rect(24,24,132,132);
+    grad.addColorStop(0,'#ffd45e');
+    grad.addColorStop(1,'#f5b301');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(24,24,132,132,32);
+    else ctx.rect(24,24,132,132);
     ctx.fill();
-    ctx.fillStyle = '#1a1200'; ctx.font = '900 88px Cairo, Tahoma, Arial';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('₽', 90, 94);
-    const link = document.createElement('link'); link.rel = 'apple-touch-icon';
-    link.href = c.toDataURL('image/png'); document.head.appendChild(link);
+    ctx.fillStyle = '#1a1200';
+    ctx.font = '900 88px Cairo, Tahoma, Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('₽', 90, 94);
+    const link = document.createElement('link');
+    link.rel = 'apple-touch-icon';
+    link.href = c.toDataURL('image/png');
+    document.head.appendChild(link);
   }catch(e){}
 })();
 
+/* ====== تشغيل ====== */
 $('year').textContent = new Date().getFullYear();
 update();
-connectMQTT();
+connectAllMQTT();
+fetchRatesHTTP();
+setInterval(fetchRatesHTTP, 10000);
 </script>
 </body>
 </html>
